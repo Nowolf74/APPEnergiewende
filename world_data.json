@@ -1,0 +1,125 @@
+{
+  "meta": {
+    "schemaVersion": "3.2",
+    "baselineDate": "2025-11-11",
+    "lastAutoSync": "2026-12-19",
+    "oilPeakContext": {
+      "year": 2025,
+      "demandChange2026Mbd": -2.7,
+      "source": "IEA Oil Market Report Dec 2026"
+    },
+    "cadencePolicy": {
+      "ee": "annual",
+      "evNewReg": "monthly",
+      "evStockAndTrucks": "quarterly/annual",
+      "twoWheelersAndOffGrid": "quarterly (curated)"
+    }
+  },
+  "countries": {
+    "NO": {
+      "name": "Norwegen",
+      "freshness": {
+        "ee": "2025/2026 (Jahr)",
+        "ev": "2026-10 (Monat)"
+      },
+      "eeAnnual": {
+        "totalSharePct": 95.0,
+        "solarSharePct": 1.2,
+        "solarGw": 0.3,
+        "windSharePct": 19.5,
+        "windGw": 5.0,
+        "hydroSharePct": 74.3,
+        "hydroNote": "Dominanter Speicher-Sockel",
+        "source": "NVE / Statnett / Ember"
+      },
+      "evMonthly": [
+        {
+          "month": "2026-08",
+          "bevSharePct": 94.1,
+          "isEstimated": false
+        },
+        {
+          "month": "2026-09",
+          "bevSharePct": 96.4,
+          "isEstimated": false
+        },
+        {
+          "month": "2026-10",
+          "bevSharePct": 98.0,
+          "isEstimated": false
+        }
+      ],
+      "evSource": "OFV / ACEA"
+    },
+    "DK": {
+      "name": "Dänemark",
+      "freshness": {
+        "ee": "2025/2026 (Jahr)",
+        "ev": "2026-10 (Monat)"
+      },
+      "eeAnnual": {
+        "totalSharePct": 75.0,
+        "solarSharePct": 8.0,
+        "solarGw": 4.0,
+        "windSharePct": 56.0,
+        "windGw": 8.0,
+        "hydroSharePct": 0.0,
+        "hydroNote": "Nahe 0 % / Import aus NO & SE",
+        "source": "Energistyrelsen / Energinet"
+      },
+      "evMonthly": [
+        {
+          "month": "2026-08",
+          "bevSharePct": 74.8,
+          "isEstimated": false
+        },
+        {
+          "month": "2026-09",
+          "bevSharePct": 78.2,
+          "isEstimated": false
+        },
+        {
+          "month": "2026-10",
+          "bevSharePct": 82.5,
+          "isEstimated": false
+        }
+      ],
+      "evSource": "De Danske Bilimportører / ACEA"
+    },
+    "DE": {
+      "name": "Deutschland",
+      "freshness": {
+        "ee": "2026 (Jahr/vorl.)",
+        "ev": "2026-10 (Monat)"
+      },
+      "eeAnnual": {
+        "totalSharePct": 59.0,
+        "solarSharePct": 13.5,
+        "solarGw": 90.0,
+        "windSharePct": 30.0,
+        "windGw": 75.0,
+        "hydroSharePct": 2.9,
+        "hydroNote": "Gering / 2026 trockenheitsanfällig",
+        "source": "SMARD / UBA / Energy-Charts"
+      },
+      "evMonthly": [
+        {
+          "month": "2026-08",
+          "bevSharePct": 26.8,
+          "isEstimated": false
+        },
+        {
+          "month": "2026-09",
+          "bevSharePct": 31.4,
+          "isEstimated": false
+        },
+        {
+          "month": "2026-10",
+          "bevSharePct": 37.0,
+          "isEstimated": false
+        }
+      ],
+      "evSource": "KBA / ACEA"
+    }
+  }
+}
