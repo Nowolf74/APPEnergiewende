@@ -1,0 +1,1206 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Global Energy &amp; Mobility S-Curve Tracker v3.1 (EE-First)</title>
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'Segoe UI', 'Roboto', 'sans-serif']
+          },
+          colors: {
+            ee: {
+              DEFAULT: '#16a34a',
+              dark: '#15803d',
+              light: '#dcfce7'
+            },
+            solar: {
+              DEFAULT: '#f59e0b',
+              dark: '#d97706',
+              light: '#fef3c7'
+            },
+            wind: {
+              DEFAULT: '#6366f1',
+              dark: '#4f46e5',
+              light: '#e0e7ff'
+            },
+            hydro: {
+              DEFAULT: '#0284c7',
+              dark: '#0369a1',
+              light: '#e0f2fe'
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    /* Sanfte Übergänge & saubere Scrollbars für das helle Dashboard */
+    body {
+      font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+      background-color: #f8fafc;
+      color: #0f172a;
+    }
+    ::-webkit-scrollbar { width: 8px; height: 8px; }
+    ::-webkit-scrollbar-track { background: #f1f5f9; }
+    ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+
+    .drawer-open { transform: translateX(0); }
+    .drawer-closed { transform: translateX(100%); }
+
+    /* Schöne Fokusränder für bessere Bedienbarkeit */
+    input:focus, select:focus, textarea:focus {
+      outline: none;
+      box-shadow: 0 0 0 3px rgba(22, 163, 74, 0.22);
+      border-color: #16a34a;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col bg-slate-50 text-slate-900 antialiased">
+  <!-- Kopfzeile -->
+  <header class="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-slate-200 shadow-sm">
+    <div class="max-w-[1440px] mx-auto px-4 sm:px-6 py-3.5 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+      <div>
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="inline-flex h-2.5 w-2.5 rounded-full bg-ee"></span>
+          <span class="text-[11px] font-bold uppercase tracking-wider text-ee-dark">
+            Tracker v3.1 · EE-First · Stand Basis 2025-11-11 + Audit 2026
+          </span>
+        </div>
+        <h1 class="text-xl sm:text-2xl font-extrabold tracking-tight text-slate-900">
+          Global Energy &amp; Mobility S-Curve Tracker
+        </h1>
+        <p class="text-xs text-slate-500">
+          Hoher Kontrast: <span class="font-semibold text-ee-dark">EE gesamt (Grün)</span> ·
+          <span class="font-semibold text-solar-dark">Solar (Amber)</span> ·
+          <span class="font-semibold text-wind-dark">Wind (Indigo)</span> ·
+          <span class="font-semibold text-hydro-dark">Wasser (Blau)</span>
+        </p>
+      </div>
+
+      <!-- Aktions-Buttons (Export, Import, Reset) -->
+      <div class="flex flex-wrap items-center gap-2">
+        <button id="btn-export-json" type="button" class="px-3 py-2 rounded-xl bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 text-xs font-semibold transition cursor-pointer">
+          JSON Export
+        </button>
+        <label class="px-3 py-2 rounded-xl bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 text-xs font-semibold transition cursor-pointer">
+          JSON Import
+          <input id="input-import-json" type="file" accept=".json,application/json" class="hidden" />
+        </label>
+        <button id="btn-export-csv" type="button" class="px-3 py-2 rounded-xl bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 text-xs font-semibold transition cursor-pointer">
+          CSV Export
+        </button>
+        <label class="px-3 py-2 rounded-xl bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 text-xs font-semibold transition cursor-pointer">
+          CSV Import
+          <input id="input-import-csv" type="file" accept=".csv,text/csv" class="hidden" />
+        </label>
+        <button id="btn-reset-defaults" type="button" class="px-3 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-semibold transition cursor-pointer">
+          Auf Standardwerte zurücksetzen
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="flex-1 max-w-[1440px] w-full mx-auto px-4 sm:px-6 py-5 space-y-5">
+    <!-- Toast / Status-Meldung -->
+    <div id="status-banner" class="hidden rounded-2xl px-4 py-3 text-sm font-semibold border shadow-sm transition"></div>
+
+    <!-- PROMINENTER MULTI-VERGLEICH (Standard: Norwegen, Deutschland, Dänemark) -->
+    <section id="compare-section" class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 sm:p-5 space-y-4">
+      <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+        <div>
+          <div class="flex items-center gap-2">
+            <span class="px-2 py-0.5 rounded-full bg-ee-light text-ee-dark text-[11px] font-bold">Schnell-Vergleich</span>
+            <h2 class="text-lg font-bold text-slate-900">Länder direkt tauschen, entfernen oder bearbeiten</h2>
+          </div>
+          <p class="text-xs text-slate-500 mt-0.5">
+            Standardmäßig sind Norwegen, Deutschland und Dänemark geladen. Jeder Eintrag lässt sich sofort austauschen oder im Editor öffnen.
+          </p>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <button id="btn-add-compare" type="button" class="px-3.5 py-2 rounded-xl bg-ee hover:bg-ee-dark text-white text-xs font-bold shadow-sm transition cursor-pointer">
+            + Land hinzufügen
+          </button>
+          <button id="btn-toggle-loupe" type="button" class="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-300 text-xs font-semibold transition cursor-pointer">
+            3-Spalten-Lupe: AUF
+          </button>
+        </div>
+      </div>
+
+      <!-- Farb-Legende direkt über den Charts -->
+      <div class="flex flex-wrap items-center gap-3 px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs font-semibold">
+        <span class="text-slate-500 uppercase tracking-wider text-[10px]">Farb-Legende:</span>
+        <span class="inline-flex items-center gap-1.5 text-ee-dark">
+          <span class="w-3 h-3 rounded-sm bg-ee inline-block"></span> EE gesamt (#16a34a)
+        </span>
+        <span class="inline-flex items-center gap-1.5 text-solar-dark">
+          <span class="w-3 h-3 rounded-sm bg-solar inline-block"></span> Solar / PV (#f59e0b)
+        </span>
+        <span class="inline-flex items-center gap-1.5 text-wind-dark">
+          <span class="w-3 h-3 rounded-sm bg-wind inline-block"></span> Wind (#6366f1)
+        </span>
+        <span class="inline-flex items-center gap-1.5 text-hydro-dark">
+          <span class="w-3 h-3 rounded-sm bg-hydro inline-block"></span> Wasser / Hydro (#0284c7)
+        </span>
+      </div>
+
+      <!-- Vergleichskarten + Canvas-Balkenvergleich -->
+      <div class="grid grid-cols-1 xl:grid-cols-12 gap-4">
+        <div id="compare-cards" class="xl:col-span-7 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3"></div>
+        <div class="xl:col-span-5 rounded-xl bg-slate-50 border border-slate-200 p-3 flex flex-col">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-xs font-bold text-slate-700">Canvas-Balkenvergleich (%)</span>
+            <span class="text-[11px] text-slate-500">EE · Solar · Wind · Wasser · EV</span>
+          </div>
+          <div class="relative flex-1 min-h-[240px]">
+            <canvas id="compare-canvas" class="w-full h-full block"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <!-- Aufklappbare 3-Spalten-Lupe (Solar | Wind | Wasser) -->
+      <div id="compare-loupe-panel" class="rounded-xl bg-slate-50 border border-slate-200 p-3.5 space-y-2.5">
+        <div class="text-xs font-bold text-slate-700">Aufklappbare 3-Spalten-Lupe (Solar | Wind | Wasser)</div>
+        <div id="compare-loupe-grid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3"></div>
+      </div>
+    </section>
+
+    <!-- EE-FIRST ZOOM-LEISTE -->
+    <section class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+      <div class="space-y-1.5">
+        <div class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Ansicht / Drill-Down-Zoom</div>
+        <div id="pillar-tabs" class="inline-flex flex-wrap gap-1.5 bg-slate-100 p-1 rounded-xl border border-slate-200">
+          <button type="button" data-pillar="re" class="pillar-btn px-4 py-2 rounded-lg text-xs font-bold transition cursor-pointer">EE gesamt</button>
+          <button type="button" data-pillar="pv" class="pillar-btn px-4 py-2 rounded-lg text-xs font-bold transition cursor-pointer">Solar (PV)</button>
+          <button type="button" data-pillar="wind" class="pillar-btn px-4 py-2 rounded-lg text-xs font-bold transition cursor-pointer">Wind</button>
+          <button type="button" data-pillar="hydro" class="pillar-btn px-4 py-2 rounded-lg text-xs font-bold transition cursor-pointer">Wasser</button>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-3">
+        <div class="inline-flex bg-slate-100 p-1 rounded-xl border border-slate-200 text-xs">
+          <button id="metric-share" type="button" class="px-3.5 py-2 rounded-lg font-bold transition cursor-pointer">Anteil (%)</button>
+          <button id="metric-gw" type="button" class="px-3.5 py-2 rounded-lg font-bold transition cursor-pointer">Leistung (GW)</button>
+        </div>
+        <div id="active-threshold-info" class="text-xs font-medium text-slate-700 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2"></div>
+      </div>
+    </section>
+
+    <!-- INTERAKTIVES SVG S-KURVEN-STREU-/MATRIX-DIAGRAMM -->
+    <section class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 sm:p-5 space-y-3">
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+        <div>
+          <h2 id="matrix-title" class="text-lg font-bold text-slate-900">S-Kurven-Matrix: EE gesamt (%) vs. E-Auto-Neuzulassungen (%)</h2>
+          <p class="text-xs text-slate-500">Hover für Details &amp; Quelle · Klick auf einen Punkt öffnet sofort den Detail-Drawer mit Bearbeitungsformular</p>
+        </div>
+        <div class="flex items-center gap-3 text-xs font-semibold">
+          <span class="inline-flex items-center gap-1.5 text-ee-dark"><span class="w-2.5 h-2.5 rounded-full bg-ee"></span>EE ≥ 70 %</span>
+          <span class="inline-flex items-center gap-1.5 text-solar-dark"><span class="w-2.5 h-2.5 rounded-full bg-solar"></span>40–69 %</span>
+          <span class="inline-flex items-center gap-1.5 text-wind-dark"><span class="w-2.5 h-2.5 rounded-full bg-wind"></span>20–39 %</span>
+          <span class="inline-flex items-center gap-1.5 text-hydro-dark"><span class="w-2.5 h-2.5 rounded-full bg-hydro"></span>Hydro-Fokus</span>
+        </div>
+      </div>
+
+      <div class="relative w-full overflow-hidden rounded-xl bg-slate-50 border border-slate-200">
+        <svg id="matrix-svg" viewBox="0 0 960 370" class="w-full h-auto block"></svg>
+        <div id="matrix-tooltip" class="pointer-events-none hidden fixed z-50 max-w-xs rounded-xl bg-white border border-slate-300 shadow-xl px-3 py-2 text-xs text-slate-800"></div>
+      </div>
+    </section>
+
+    <!-- FILTER & ALLE LÄNDER (KARTEN-ÜBERSICHT) -->
+    <section class="space-y-4">
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 flex flex-col md:flex-row md:items-center justify-between gap-3">
+        <div class="flex flex-wrap items-center gap-2 flex-1">
+          <input
+            id="search-input"
+            type="text"
+            placeholder="Land, Region oder Quelle suchen..."
+            class="w-full sm:w-64 px-3.5 py-2 rounded-xl bg-slate-50 border border-slate-300 text-sm text-slate-900"
+          />
+          <select id="filter-region" class="px-3 py-2 rounded-xl bg-slate-50 border border-slate-300 text-sm text-slate-900">
+            <option value="all">Alle Regionen</option>
+          </select>
+          <select id="sort-by" class="px-3 py-2 rounded-xl bg-slate-50 border border-slate-300 text-sm text-slate-900">
+            <option value="pillar">Sortierung: Aktive Säule</option>
+            <option value="ev">Sortierung: E-Auto Neuzul.</option>
+            <option value="bess">Sortierung: Batterie (GW)</option>
+            <option value="name">Sortierung: Name (A–Z)</option>
+          </select>
+        </div>
+        <div id="grid-count-label" class="text-xs font-semibold text-slate-500"></div>
+      </div>
+
+      <div id="country-grid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4"></div>
+    </section>
+  </main>
+
+  <!-- DETAIL-DRAWER MIT IMMER SICHTBAREM BEARBEITEN-FORMULAR -->
+  <div id="drawer-backdrop" class="fixed inset-0 z-40 bg-slate-900/40 backdrop-blur-[1px] hidden"></div>
+  <aside id="detail-drawer" class="fixed top-0 right-0 z-50 h-full w-full max-w-xl bg-white border-l border-slate-200 shadow-2xl transition-transform duration-300 drawer-closed flex flex-col">
+    <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between bg-slate-50">
+      <div>
+        <span id="drawer-meta" class="text-xs font-bold uppercase tracking-wider text-ee-dark"></span>
+        <h3 id="drawer-title" class="text-xl font-extrabold text-slate-900"></h3>
+      </div>
+      <button id="btn-close-drawer" type="button" class="px-3 py-1.5 rounded-xl bg-white hover:bg-slate-100 border border-slate-300 text-xs font-bold text-slate-700 cursor-pointer">
+        Schließen ✕
+      </button>
+    </div>
+
+    <div class="flex-1 overflow-y-auto p-5 space-y-5">
+      <!-- Stacked EE Breakdown -->
+      <div class="rounded-2xl bg-slate-50 border border-slate-200 p-4 space-y-2.5">
+        <div class="flex items-center justify-between text-xs font-bold">
+          <span class="text-slate-800">Stacked EE Breakdown</span>
+          <span id="drawer-re-total" class="text-ee-dark"></span>
+        </div>
+        <div id="drawer-stacked-bar" class="h-5 w-full rounded-full overflow-hidden flex bg-slate-200"></div>
+        <div id="drawer-stacked-legend" class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px] font-semibold"></div>
+      </div>
+
+      <!-- Immer sichtbares Bearbeiten-Formular -->
+      <form id="drawer-edit-form" class="space-y-4">
+        <input type="hidden" id="e-id" />
+
+        <div class="text-xs font-extrabold uppercase tracking-wider text-slate-500 border-b border-slate-200 pb-1">
+          Werte direkt bearbeiten
+        </div>
+
+        <div class="grid grid-cols-2 sm:grid-cols-3 gap-3 text-xs">
+          <label class="block">
+            <span class="font-bold text-ee-dark">EE gesamt (%)</span>
+            <input id="e-reShare" type="number" step="0.1" class="mt-1 w-full px-3 py-2 rounded-xl bg-white border border-slate-300 text-sm font-semibold" />
+          </label>
+          <label class="block">
+            <span class="font-bold text-slate-700">E-Auto Neuzul. (%)</span>
+            <input id="e-evShare" type="number" step="0.1" class="mt-1 w-full px-3 py-2 rounded-xl bg-white border border-slate-300 text-sm font-semibold" />
+          </label>
+          <label class="block">
+            <span class="font-bold text-slate-700">Peaklast (GW)</span>
+            <input id="e-peakGw" type="number" step="0.1" class="mt-1 w-full px-3 py-2 rounded-xl bg-white border border-slate-300 text-sm font-semibold" />
+          </label>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3 text-xs">
+          <label class="block">
+            <span class="font-bold text-solar-dark">PV-Anteil (%)</span>
+            <input id="e-pvShare" type="number" step="0.1" class="mt-1 w-full px-3 py-2 rounded-xl bg-white border border-amber-300 text-sm font-semibold" />
+          </label>
+          <label class="block">
+            <span class="font-bold text-solar-dark">PV-Leistung (GW)</span>
+            <input id="e-pvGw" type="number" step="0.01" class="mt-1 w-full px-3 py-2 rounded-xl bg-white border border-amber-300 text-sm font-semibold" />
+          </label>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3 text-xs">
+          <label class="block">
+            <span class="font-bold text-wind-dark">Wind-Anteil (%)</span>
+            <input id="e-windShare" type="number" step="0.1" class="mt-1 w-full px-3 py-2 rounded-xl bg-white border border-indigo-300 text-sm font-semibold" />
+          </label>
+          <label class="block">
+            <span class="font-bold text-wind-dark">Wind-Leistung (GW)</span>
+            <input id="e-windGw" type="number" step="0.01" class="mt-1 w-full px-3 py-2 rounded-xl bg-white border border-indigo-300 text-sm font-semibold" />
+          </label>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3 text-xs">
+          <label class="block">
+            <span class="font-bold text-hydro-dark">Wasser-Anteil (%)</span>
+            <input id="e-hydroShare" type="number" step="0.1" class="mt-1 w-full px-3 py-2 rounded-xl bg-white border border-sky-300 text-sm font-semibold" />
+          </label>
+          <label class="block">
+            <span class="font-bold text-hydro-dark">Wasser-Leistung (GW)</span>
+            <input id="e-hydroGw" type="number" step="0.01" class="mt-1 w-full px-3 py-2 rounded-xl bg-white border border-sky-300 text-sm font-semibold" />
+          </label>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3 text-xs">
+          <label class="block">
+            <span class="font-bold text-slate-700">Batterie-Leistung (GW)</span>
+            <input id="e-bessGw" type="number" step="0.01" class="mt-1 w-full px-3 py-2 rounded-xl bg-white border border-slate-300 text-sm font-semibold" />
+          </label>
+          <label class="block">
+            <span class="font-bold text-slate-700">Batterie-Energie (GWh)</span>
+            <input id="e-bessGwh" type="number" step="0.01" class="mt-1 w-full px-3 py-2 rounded-xl bg-white border border-slate-300 text-sm font-semibold" />
+          </label>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+          <label class="block">
+            <span class="font-bold text-slate-700">Quellen-Name</span>
+            <input id="e-sourceName" type="text" class="mt-1 w-full px-3 py-2 rounded-xl bg-white border border-slate-300 text-sm" />
+          </label>
+          <label class="block">
+            <span class="font-bold text-slate-700">Update-Rhythmus</span>
+            <input id="e-updateCadence" type="text" class="mt-1 w-full px-3 py-2 rounded-xl bg-white border border-slate-300 text-sm" />
+          </label>
+        </div>
+
+        <label class="block text-xs">
+          <span class="font-bold text-hydro-dark">Pumpspeicher / Wasser-Hinweis</span>
+          <input id="e-hydroNote" type="text" class="mt-1 w-full px-3 py-2 rounded-xl bg-white border border-slate-300 text-sm" />
+        </label>
+
+        <label class="block text-xs">
+          <span class="font-bold text-slate-700">Status-Notiz</span>
+          <textarea id="e-statusNote" rows="2" class="mt-1 w-full px-3 py-2 rounded-xl bg-white border border-slate-300 text-sm"></textarea>
+        </label>
+
+        <div class="pt-2 flex flex-col sm:flex-row gap-2">
+          <button type="submit" class="flex-1 py-3 px-4 rounded-xl bg-ee hover:bg-ee-dark text-white font-extrabold text-sm shadow-sm transition cursor-pointer">
+            Änderungen speichern
+          </button>
+          <button id="btn-drawer-compare-toggle" type="button" class="py-3 px-4 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-300 font-bold text-sm transition cursor-pointer">
+            Im Vergleich
+          </button>
+        </div>
+      </form>
+    </div>
+  </aside>
+
+  <script>
+    // =========================================================================
+    // 1. Farben & Konstanten (stark erhöhter Kontrast, barrierefreundlich)
+    // =========================================================================
+    const STORAGE_KEY = 'gem_tracker_v3_1_countries';
+    const COMPARE_KEY = 'gem_tracker_v3_1_compare';
+
+    const COLORS = {
+      re: '#16a34a',      // Sattes Signal-Grün
+      reDark: '#15803d',
+      reLight: '#dcfce7',
+      pv: '#f59e0b',      // Kräftiges Sonnengelb / Amber
+      pvDark: '#d97706',
+      pvLight: '#fef3c7',
+      wind: '#6366f1',    // Klares Indigo / Violett
+      windDark: '#4f46e5',
+      windLight: '#e0e7ff',
+      hydro: '#0284c7',   // Klares, tiefes Blau
+      hydroDark: '#0369a1',
+      hydroLight: '#e0f2fe',
+      other: '#94a3b8'    // Neutrales Grau für Sonstige EE
+    };
+
+    const PILLARS = {
+      re: {
+        id: 're', label: 'EE gesamt', shareKey: 'reShare', gwKey: 'reGw',
+        color: COLORS.re, dark: COLORS.reDark, light: COLORS.reLight,
+        thresholds: { full: 70, fast: 40, grow: 20 },
+        info: 'EE gesamt: ≥70 % (Grün) · 40–69 % (Amber) · 20–39 % (Indigo) · <20 % (Grau)'
+      },
+      pv: {
+        id: 'pv', label: 'Solar (PV)', shareKey: 'pvShare', gwKey: 'pvGw',
+        color: COLORS.pv, dark: COLORS.pvDark, light: COLORS.pvLight,
+        thresholds: { full: 20, fast: 10, grow: 3 },
+        info: 'Solar (PV): ≥20 % sehr hoch · 10–19,9 % beschleunigt · 3–9,9 % Wachstum · <3 % gering'
+      },
+      wind: {
+        id: 'wind', label: 'Wind', shareKey: 'windShare', gwKey: 'windGw',
+        color: COLORS.wind, dark: COLORS.windDark, light: COLORS.windLight,
+        thresholds: { full: 35, fast: 15, grow: 5 },
+        info: 'Wind: ≥35 % sehr hoch · 15–34,9 % beschleunigt · 5–14,9 % Wachstum · <5 % gering'
+      },
+      hydro: {
+        id: 'hydro', label: 'Wasser', shareKey: 'hydroShare', gwKey: 'hydroGw',
+        color: COLORS.hydro, dark: COLORS.hydroDark, light: COLORS.hydroLight,
+        thresholds: { full: 50, fast: 20, grow: 5 },
+        info: 'Wasser (Hydro): ≥50 % Sockel · 20–49 % stark · 5–19 % moderat · <5 % gering'
+      }
+    };
+
+    // Normalisierungsfunktion für jeden Länderdatensatz
+    function normalizeCountry(c) {
+      const pvGw = Number(c.pvGw ?? 0);
+      const windGw = Number(c.windGw ?? 0);
+      const hydroGw = Number(c.hydroGw ?? 0);
+      const reGw = Number((c.reGw ?? (pvGw + windGw + hydroGw)).toFixed(2));
+      return {
+        id: c.id || String(c.name || 'land').toLowerCase().replace(/[^a-z0-9]+/g, '-'),
+        name: c.name || 'Unbenannt',
+        region: c.region || 'Global',
+        reShare: Number(c.reShare ?? 0),
+        reGw,
+        pvShare: Number(c.pvShare ?? 0),
+        pvGw,
+        windShare: Number(c.windShare ?? 0),
+        windGw,
+        hydroShare: Number(c.hydroShare ?? 0),
+        hydroGw,
+        evShare: Number(c.evShare ?? 0),
+        bessGw: Number(c.bessGw ?? 0),
+        bessGwh: Number(c.bessGwh ?? 0),
+        peakGw: Number(c.peakGw ?? 0),
+        sourceName: c.sourceName || 'Ember / IRENA / IEA',
+        updateCadence: c.updateCadence || 'Quartalsweise / Jährlich',
+        hydroNote: c.hydroNote || 'Pumpspeicher separat von BESS führen.',
+        statusNote: c.statusNote || 'Basis 2025-11-11 + Audit 2026'
+      };
+    }
+
+    // Standard-Datensatz (Norwegen, Deutschland, Dänemark + alle Audit-Länder)
+    const DEFAULT_COUNTRIES = [
+      { id: 'norwegen', name: 'Norwegen', region: 'Europa', reShare: 95, pvShare: 1.2, pvGw: 0.3, windShare: 19.5, windGw: 5, hydroShare: 74, hydroGw: 33, evShare: 90, bessGw: 0.3, bessGwh: 1, peakGw: 25, sourceName: 'OFV (EV), Statnett / NVE / Ember (EE, Wind, Wasser, PV)', updateCadence: 'OFV monatlich · EE monatlich/jährlich', hydroNote: 'Wasserkraft-Sockel; Speicherreservoirs & Pumpspeicher getrennt betrachten.', statusNote: 'EV-Spitzenreiter weltweit (90 %+).' },
+      { id: 'deutschland', name: 'Deutschland', region: 'Europa', reShare: 59, pvShare: 16, pvGw: 108, windShare: 30, windGw: 75, hydroShare: 3.5, hydroGw: 5.6, evShare: 25, bessGw: 12.1, bessGwh: 17.7, peakGw: 82, sourceName: 'Energy-Charts / SMARD, UBA, KBA', updateCadence: 'SMARD/KBA monatlich · UBA jährlich', hydroNote: 'Kleiner Anteil, trockenheitsanfällig; Pumpspeicher separat von BESS.', statusNote: 'PV- & Heimspeicher-Boom (2026).' },
+      { id: 'daenemark', name: 'Dänemark', region: 'Europa', reShare: 78, pvShare: 8, pvGw: 4, windShare: 56, windGw: 8, hydroShare: 0.1, hydroGw: 0.01, evShare: 60, bessGw: 0.2, bessGwh: 0.3, peakGw: 7, sourceName: 'Energinet / Energistyrelsen, Bilimportører', updateCadence: 'Monatlich', hydroNote: 'Kaum eigene Großwasserkraft; Ausgleich über Nord-Pool-Verbund.', statusNote: 'Wind-first & steile EV-Kurve.' },
+      { id: 'niederlande', name: 'Niederlande', region: 'Europa', reShare: 52, pvShare: 20, pvGw: 25, windShare: 21, windGw: 11, hydroShare: 0.1, hydroGw: 0.04, evShare: 35, bessGw: 1.0, bessGwh: 1.5, peakGw: 20, sourceName: 'CBS / Ember / ACEA', updateCadence: 'Monatlich', hydroNote: 'Vernachlässigbare Wasserkraft.', statusNote: 'Starke Dach-PV-Dichte.' },
+      { id: 'schweden', name: 'Schweden', region: 'Europa', reShare: 70, pvShare: 4, pvGw: 4.5, windShare: 22, windGw: 16, hydroShare: 40, hydroGw: 16.2, evShare: 55, bessGw: 1.0, bessGwh: 2.0, peakGw: 25, sourceName: 'SCB / Svenska kraftnät', updateCadence: 'Monatlich', hydroNote: 'Große Wasserkraft-Reservoirs als Puffer.', statusNote: 'Industrielle Elektrifizierung.' },
+      { id: 'finnland', name: 'Finnland', region: 'Europa', reShare: 55, pvShare: 2, pvGw: 1.5, windShare: 21, windGw: 7.5, hydroShare: 20, hydroGw: 3.2, evShare: 45, bessGw: 0.2, bessGwh: 0.4, peakGw: 14, sourceName: 'Fingrid / Ember', updateCadence: 'Monatlich', hydroNote: 'Stabile Wasserkraft-Ergänzung.', statusNote: 'Starker Wind-Zubau.' },
+      { id: 'frankreich', name: 'Frankreich', region: 'Europa', reShare: 29, pvShare: 10, pvGw: 24, windShare: 10, windGw: 23, hydroShare: 12, hydroGw: 25.5, evShare: 20, bessGw: 2.0, bessGwh: 3.0, peakGw: 90, sourceName: 'RTE / Ember', updateCadence: 'Monatlich', hydroNote: 'Pumpspeicher in den Alpen separat ausweisen.', statusNote: 'Nuklear-Basis + PV/Wind-Wachstum.' },
+      { id: 'spanien', name: 'Spanien', region: 'Europa', reShare: 60, pvShare: 21, pvGw: 32, windShare: 24, windGw: 31, hydroShare: 13, hydroGw: 17, evShare: 16, bessGw: 1.5, bessGwh: 2.5, peakGw: 40, sourceName: 'Red Eléctrica (REE)', updateCadence: 'Monatlich', hydroNote: 'Stark wetterabhängig (Dürre vs. Regen).', statusNote: 'PV-Leader in Südeuropa.' },
+      { id: 'italien', name: 'Italien', region: 'Europa', reShare: 38, pvShare: 13, pvGw: 33, windShare: 8, windGw: 12.5, hydroShare: 14, hydroGw: 22, evShare: 10, bessGw: 1.8, bessGwh: 3.5, peakGw: 55, sourceName: 'Terna / Ember', updateCadence: 'Monatlich', hydroNote: 'Alpen-Wasserkraft & Pumpspeicher.', statusNote: 'Speicher-Ausbau läuft an.' },
+      { id: 'polen', name: 'Polen', region: 'Europa', reShare: 26, pvShare: 11, pvGw: 19, windShare: 13, windGw: 10, hydroShare: 1.2, hydroGw: 0.9, evShare: 8, bessGw: 0.8, bessGwh: 1.2, peakGw: 28, sourceName: 'PSE / Ember', updateCadence: 'Monatlich', hydroNote: 'Geringe Wasserkraft.', statusNote: 'Prosumer-PV-Boom.' },
+      { id: 'schweiz', name: 'Schweiz', region: 'Europa', reShare: 68, pvShare: 9, pvGw: 7, windShare: 0.5, windGw: 0.1, hydroShare: 56, hydroGw: 15.5, evShare: 26, bessGw: 0.6, bessGwh: 0.9, peakGw: 10, sourceName: 'BFE / Swissgrid', updateCadence: 'Quartalsweise', hydroNote: 'Sehr hohe Speicher- & Pumpspeicher-Kapazität.', statusNote: 'Winterstrom-Fokus.' },
+      { id: 'oesterreich', name: 'Österreich', region: 'Europa', reShare: 79, pvShare: 11, pvGw: 8, windShare: 12, windGw: 4.1, hydroShare: 54, hydroGw: 14.5, evShare: 21, bessGw: 0.4, bessGwh: 0.6, peakGw: 11, sourceName: 'E-Control / APG', updateCadence: 'Monatlich', hydroNote: 'Starke Alpen-Wasserkraft; Pumpspeicher separat.', statusNote: 'Zubau-Dämpfer Dach-PV 2025.' },
+      { id: 'tuerkei', name: 'Türkei', region: 'Kaukasus / Brücke', reShare: 44, pvShare: 9, pvGw: 19, windShare: 12, windGw: 13, hydroShare: 21, hydroGw: 32, evShare: 18.5, bessGw: 0.6, bessGwh: 0.9, peakGw: 52, sourceName: 'TEİAŞ / EMRA / ODMD', updateCadence: 'Monatlich', hydroNote: 'Wichtiger Puffer, saisonal schwankend.', statusNote: 'Starker EV-Hochlauf (Togg).' },
+      { id: 'china', name: 'China', region: 'Asien-Pazifik', reShare: 36, pvShare: 14, pvGw: 880, windShare: 13, windGw: 520, hydroShare: 14, hydroGw: 430, evShare: 48, bessGw: 70, bessGwh: 260, peakGw: 1400, sourceName: 'NEA / CPCA / Ember', updateCadence: 'Monatlich', hydroNote: 'Größter Hydro- & Pumpspeicher-Park weltweit.', statusNote: 'Spotmarkt-Umstellung 2026.' },
+      { id: 'usa', name: 'USA', region: 'Amerika', reShare: 25, pvShare: 6, pvGw: 200, windShare: 11, windGw: 150, hydroShare: 6, hydroGw: 84, evShare: 10, bessGw: 25, bessGwh: 75, peakGw: 750, sourceName: 'EIA / Ember', updateCadence: 'Monatlich', hydroNote: 'Westküste teilweise dürregefährdet.', statusNote: 'Starke regionale Unterschiede.' },
+      { id: 'indien', name: 'Indien', region: 'Asien-Pazifik', reShare: 27, pvShare: 8, pvGw: 135, windShare: 5, windGw: 52, hydroShare: 11, hydroGw: 48, evShare: 4, bessGw: 2.5, bessGwh: 5, peakGw: 250, sourceName: 'CEA / Vahan / Ember', updateCadence: 'Monatlich', hydroNote: 'Monsun- & Himalaya-Abhängigkeit.', statusNote: '2W/3W-EVs treiben Ölverdrängung.' },
+      { id: 'australien', name: 'Australien', region: 'Asien-Pazifik', reShare: 42, pvShare: 20, pvGw: 48, windShare: 13, windGw: 16, hydroShare: 7, hydroGw: 9, evShare: 14, bessGw: 9, bessGwh: 19, peakGw: 35, sourceName: 'AEMO / OpenNEM', updateCadence: 'Monatlich', hydroNote: 'Snowy-2.0-Pumpspeicher separat führen.', statusNote: 'Weltspitze Rooftop-PV & BESS.' },
+      { id: 'brasilien', name: 'Brasilien', region: 'Amerika', reShare: 86, pvShare: 11, pvGw: 48, windShare: 14, windGw: 30, hydroShare: 58, hydroGw: 110, evShare: 5, bessGw: 0.5, bessGwh: 1, peakGw: 95, sourceName: 'ONS / Ember', updateCadence: 'Monatlich', hydroNote: 'Extrem starker Hydro-Sockel.', statusNote: 'Dach-PV leicht abgebremst.' },
+      { id: 'saudi-arabien', name: 'Saudi-Arabien', region: 'Naher Osten', reShare: 6, pvShare: 4, pvGw: 8, windShare: 1, windGw: 0.7, hydroShare: 0, hydroGw: 0, evShare: 1, bessGw: 0.8, bessGwh: 2.2, peakGw: 70, sourceName: 'Vision 2030 / Ember', updateCadence: 'Quartalsweise', hydroNote: 'Keine Wasserkraft.', statusNote: 'Utility-PV beschleunigt.' },
+      { id: 'vae', name: 'VAE', region: 'Naher Osten', reShare: 10, pvShare: 8, pvGw: 7, windShare: 0.3, windGw: 0.15, hydroShare: 0, hydroGw: 0, evShare: 2.5, bessGw: 0.7, bessGwh: 1.6, peakGw: 25, sourceName: 'DEWA / IRENA', updateCadence: 'Quartalsweise', hydroNote: 'Hatta-Pumpspeicher separat.', statusNote: 'Groß-PV + Speicher.' },
+      { id: 'israel', name: 'Israel', region: 'Naher Osten', reShare: 12, pvShare: 10, pvGw: 5.5, windShare: 1, windGw: 0.3, hydroShare: 0.2, hydroGw: 0.02, evShare: 38.5, bessGw: 0.6, bessGwh: 1.2, peakGw: 12, sourceName: 'IEA / Ember', updateCadence: 'Quartalsweise', hydroNote: 'Vernachlässigbar.', statusNote: 'Hoher BEV/PHEV-Anteil.' },
+      { id: 'suedafrika', name: 'Südafrika', region: 'Afrika', reShare: 15, pvShare: 7, pvGw: 7.5, windShare: 5, windGw: 4, hydroShare: 2, hydroGw: 3.5, evShare: 2, bessGw: 1.2, bessGwh: 2.5, peakGw: 35, sourceName: 'Eskom / Ember', updateCadence: 'Quartalsweise', hydroNote: 'Pumpspeicher für Spitzenlast.', statusNote: 'Privat-PV gegen Load Shedding.' },
+      { id: 'kenia', name: 'Kenia', region: 'Afrika', reShare: 88, pvShare: 4, pvGw: 1, windShare: 13, windGw: 0.45, hydroShare: 28, hydroGw: 0.85, evShare: 2, bessGw: 0.1, bessGwh: 0.2, peakGw: 2.5, sourceName: 'EPRA / IRENA', updateCadence: 'Jährlich', hydroNote: 'Geothermie + Hydro als Basis.', statusNote: 'E-Zweiräder/Busse im Aufbau.' },
+      { id: 'mongolei', name: 'Mongolei', region: 'Asien-Pazifik', reShare: 16, pvShare: 8.2, pvGw: 0.25, windShare: 6, windGw: 0.2, hydroShare: 1.5, hydroGw: 0.04, evShare: 3, bessGw: 0.15, bessGwh: 0.3, peakGw: 1.6, sourceName: 'MoE / ADB', updateCadence: 'Quartalsweise', hydroNote: 'Sehr gering.', statusNote: 'Na-Ion-Pilot bei -40 °C.' },
+      { id: 'usbekistan', name: 'Usbekistan', region: 'Zentralasien', reShare: 18, pvShare: 7, pvGw: 3.2, windShare: 2, windGw: 1.4, hydroShare: 8.5, hydroGw: 2.2, evShare: 6, bessGw: 0.5, bessGwh: 1.2, peakGw: 14, sourceName: 'MinEnergy / IRENA', updateCadence: 'Quartalsweise', hydroNote: 'Syrdarja/Amudarja.', statusNote: 'BYD-Montage & Solar-Auktionen.' },
+      { id: 'kasachstan', name: 'Kasachstan', region: 'Zentralasien', reShare: 14, pvShare: 5, pvGw: 2.1, windShare: 4, windGw: 2.5, hydroShare: 4.8, hydroGw: 2.7, evShare: 4.5, bessGw: 0.4, bessGwh: 1.1, peakGw: 17, sourceName: 'KEGOC / IRENA', updateCadence: 'Quartalsweise', hydroNote: 'Irtysch/Süden.', statusNote: 'Großprojekte mit BESS.' },
+      { id: 'armenien', name: 'Armenien', region: 'Kaukasus / Brücke', reShare: 34, pvShare: 11, pvGw: 0.7, windShare: 0.5, windGw: 0.05, hydroShare: 22, hydroGw: 1.3, evShare: 16, bessGw: 0.1, bessGwh: 0.2, peakGw: 1.8, sourceName: 'PSRC / IRENA', updateCadence: 'Quartalsweise', hydroNote: 'Saisonaler Hydro-Beitrag.', statusNote: '0-%-Zoll-Quote für EVs.' },
+      { id: 'georgien', name: 'Georgien', region: 'Kaukasus / Brücke', reShare: 78, pvShare: 3, pvGw: 0.3, windShare: 2, windGw: 0.2, hydroShare: 72, hydroGw: 3.3, evShare: 11, bessGw: 0.08, bessGwh: 0.16, peakGw: 2.8, sourceName: 'GSE / IRENA', updateCadence: 'Quartalsweise', hydroNote: 'Starkes Hydro-Land.', statusNote: 'Gebraucht-EV-Drehkreuz.' },
+      { id: 'aserbaidschan', name: 'Aserbaidschan', region: 'Kaukasus / Brücke', reShare: 14, pvShare: 4.5, pvGw: 0.8, windShare: 2, windGw: 0.3, hydroShare: 7, hydroGw: 1.2, evShare: 22, bessGw: 0.2, bessGwh: 0.4, peakGw: 5, evFleet: 1.2, sourceName: 'AREA / IRENA', updateCadence: 'Quartalsweise', hydroNote: 'Begrenzt.', statusNote: 'Ausbau Ladeinfrastruktur.' }
+    ].map(normalizeCountry);
+
+    // =========================================================================
+    // 2. App-State & localStorage
+    // =========================================================================
+    const state = {
+      countries: [],
+      compareIds: ['norwegen', 'deutschland', 'daenemark'],
+      pillar: 're',     // re | pv | wind | hydro
+      metric: 'share',  // share | gw
+      showLoupe: true,
+      selectedId: null,
+      filters: { search: '', region: 'all', sortBy: 'pillar' }
+    };
+
+    function loadState() {
+      try {
+        const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
+        state.countries = Array.isArray(saved) && saved.length
+          ? saved.map(normalizeCountry)
+          : DEFAULT_COUNTRIES.map(normalizeCountry);
+
+        const savedCmp = JSON.parse(localStorage.getItem(COMPARE_KEY) || 'null');
+        if (Array.isArray(savedCmp) && savedCmp.length) {
+          state.compareIds = savedCmp.filter((id) => state.countries.some((c) => c.id === id));
+        }
+        if (!state.compareIds.length) {
+          state.compareIds = ['norwegen', 'deutschland', 'daenemark'].filter((id) => state.countries.some((c) => c.id === id));
+        }
+      } catch {
+        state.countries = DEFAULT_COUNTRIES.map(normalizeCountry);
+        state.compareIds = ['norwegen', 'deutschland', 'daenemark'];
+      }
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state.countries));
+        localStorage.setItem(COMPARE_KEY, JSON.stringify(state.compareIds));
+      } catch {
+        showBanner('Speichern im Browser nicht möglich (Speicher voll oder blockiert).', 'error');
+      }
+    }
+
+    function showBanner(msg, type = 'success') {
+      const el = document.getElementById('status-banner');
+      el.className = `rounded-2xl px-4 py-3 text-sm font-bold border shadow-sm transition ${
+        type === 'error'
+          ? 'bg-rose-50 border-rose-300 text-rose-800'
+          : 'bg-ee-light border-ee text-ee-dark'
+      }`;
+      el.textContent = msg;
+      el.classList.remove('hidden');
+      clearTimeout(showBanner._t);
+      showBanner._t = setTimeout(() => el.classList.add('hidden'), 4200);
+    }
+
+    function escapeHtml(s) {
+      return String(s ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    // =========================================================================
+    // 3. Rendering
+    // =========================================================================
+    function getPillarVal(c, pillar = state.pillar, metric = state.metric) {
+      const cfg = PILLARS[pillar] || PILLARS.re;
+      return Number(metric === 'gw' ? c[cfg.gwKey] : c[cfg.shareKey]) || 0;
+    }
+
+    function getFilteredList() {
+      const q = state.filters.search.trim().toLowerCase();
+      const filtered = state.countries.filter((c) => {
+        if (state.filters.region !== 'all' && c.region !== state.filters.region) return false;
+        if (!q) return true;
+        return `${c.name} ${c.region} ${c.sourceName} ${c.statusNote}`.toLowerCase().includes(q);
+      });
+
+      return filtered.sort((a, b) => {
+        if (state.filters.sortBy === 'name') return a.name.localeCompare(b.name, 'de');
+        if (state.filters.sortBy === 'ev') return b.evShare - a.evShare;
+        if (state.filters.sortBy === 'bess') return b.bessGw - a.bessGw;
+        return getPillarVal(b) - getPillarVal(a);
+      });
+    }
+
+    function populateRegionFilter() {
+      const sel = document.getElementById('filter-region');
+      const cur = sel.value;
+      const regions = [...new Set(state.countries.map((c) => c.region))].sort();
+      sel.innerHTML = `<option value="all">Alle Regionen</option>` +
+        regions.map((r) => `<option value="${escapeHtml(r)}">${escapeHtml(r)}</option>`).join('');
+      if (regions.includes(cur)) sel.value = cur;
+    }
+
+    function renderPillarTabs() {
+      const cfg = PILLARS[state.pillar];
+      document.querySelectorAll('.pillar-btn').forEach((btn) => {
+        const id = btn.dataset.pillar;
+        const active = id === state.pillar;
+        if (active) {
+          const bgMap = {
+            re: 'bg-ee text-white shadow-sm',
+            pv: 'bg-solar text-white shadow-sm',
+            wind: 'bg-wind text-white shadow-sm',
+            hydro: 'bg-hydro text-white shadow-sm'
+          };
+          btn.className = `pillar-btn px-4 py-2 rounded-lg text-xs font-bold transition cursor-pointer ${bgMap[id]}`;
+        } else {
+          btn.className = 'pillar-btn px-4 py-2 rounded-lg text-xs font-bold text-slate-600 hover:bg-white hover:text-slate-900 transition cursor-pointer';
+        }
+      });
+
+      document.getElementById('metric-share').className =
+        `px-3.5 py-2 rounded-lg font-bold transition cursor-pointer ${state.metric === 'share' ? 'bg-slate-900 text-white' : 'text-slate-600 hover:bg-white'}`;
+      document.getElementById('metric-gw').className =
+        `px-3.5 py-2 rounded-lg font-bold transition cursor-pointer ${state.metric === 'gw' ? 'bg-slate-900 text-white' : 'text-slate-600 hover:bg-white'}`;
+
+      document.getElementById('active-threshold-info').textContent = cfg.info;
+      document.getElementById('matrix-title').textContent =
+        `S-Kurven-Matrix: ${cfg.label} (${state.metric === 'gw' ? 'GW' : '%'}) vs. E-Auto-Neuzulassungen (%)`;
+    }
+
+    function renderCompareSection() {
+      const cardsEl = document.getElementById('compare-cards');
+      const items = state.compareIds
+        .map((id) => state.countries.find((c) => c.id === id))
+        .filter(Boolean);
+
+      const optionsHtml = (selectedId) =>
+        state.countries
+          .slice()
+          .sort((a, b) => a.name.localeCompare(b.name, 'de'))
+          .map((opt) => `<option value="${opt.id}" ${opt.id === selectedId ? 'selected' : ''}>${escapeHtml(opt.name)}</option>`)
+          .join('');
+
+      cardsEl.innerHTML = items.map((c, idx) => `
+        <div class="rounded-xl bg-slate-50 border border-slate-200 p-3 flex flex-col justify-between gap-2.5">
+          <div class="flex items-center gap-1.5">
+            <select data-swap-index="${idx}" aria-label="Land tauschen" class="swap-select flex-1 min-w-0 px-2.5 py-1.5 rounded-lg bg-white border border-slate-300 text-xs font-extrabold text-slate-900 cursor-pointer">
+              ${optionsHtml(c.id)}
+            </select>
+            <button type="button" data-remove-index="${idx}" title="Aus Vergleich entfernen" class="remove-cmp-btn w-7 h-7 rounded-lg bg-white hover:bg-rose-50 text-slate-500 hover:text-rose-600 border border-slate-300 font-bold text-sm flex items-center justify-center cursor-pointer">
+              ×
+            </button>
+          </div>
+
+          <div class="grid grid-cols-2 gap-1.5 text-xs">
+            <div class="rounded-lg px-2 py-1.5 bg-ee-light border border-green-200">
+              <div class="text-[10px] font-bold text-ee-dark">EE gesamt</div>
+              <div class="text-sm font-extrabold text-ee-dark">${c.reShare}%</div>
+            </div>
+            <div class="rounded-lg px-2 py-1.5 bg-white border border-slate-200">
+              <div class="text-[10px] font-bold text-slate-500">E-Auto Neuz.</div>
+              <div class="text-sm font-extrabold text-slate-900">${c.evShare}%</div>
+            </div>
+            <div class="rounded-lg px-2 py-1 bg-solar-light/70 border border-amber-200 text-solar-dark font-bold">
+              Solar: ${c.pvShare}%
+            </div>
+            <div class="rounded-lg px-2 py-1 bg-wind-light/70 border border-indigo-200 text-wind-dark font-bold">
+              Wind: ${c.windShare}%
+            </div>
+            <div class="rounded-lg px-2 py-1 bg-hydro-light/70 border border-sky-200 text-hydro-dark font-bold col-span-2">
+              Wasser: ${c.hydroShare}% (${c.hydroGw} GW)
+            </div>
+          </div>
+
+          <button type="button" data-edit-id="${c.id}" class="edit-cmp-btn w-full py-1.5 rounded-lg bg-white hover:bg-ee-light text-ee-dark border border-ee/40 text-xs font-bold transition cursor-pointer">
+            Bearbeiten
+          </button>
+        </div>
+      `).join('');
+
+      cardsEl.querySelectorAll('.swap-select').forEach((sel) => {
+        sel.addEventListener('change', (e) => {
+          const idx = Number(sel.dataset.swapIndex);
+          state.compareIds[idx] = e.target.value;
+          saveState();
+          renderAll();
+        });
+      });
+
+      cardsEl.querySelectorAll('.remove-cmp-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          if (state.compareIds.length <= 1) {
+            showBanner('Mindestens ein Land sollte im Vergleich bleiben.', 'error');
+            return;
+          }
+          const idx = Number(btn.dataset.removeIndex);
+          state.compareIds.splice(idx, 1);
+          saveState();
+          renderAll();
+        });
+      });
+
+      cardsEl.querySelectorAll('.edit-cmp-btn').forEach((btn) => {
+        btn.addEventListener('click', () => openDrawer(btn.dataset.editId));
+      });
+
+      // 3-Spalten-Lupe
+      const loupePanel = document.getElementById('compare-loupe-panel');
+      loupePanel.classList.toggle('hidden', !state.showLoupe);
+      document.getElementById('btn-toggle-loupe').textContent = `3-Spalten-Lupe: ${state.showLoupe ? 'AUF' : 'ZU'}`;
+
+      document.getElementById('compare-loupe-grid').innerHTML = items.map((c) => `
+        <div class="rounded-xl bg-white border border-slate-200 p-3 space-y-2">
+          <div class="flex items-center justify-between text-xs">
+            <strong class="text-slate-900">${escapeHtml(c.name)}</strong>
+            <span class="text-slate-500 font-semibold">Peak ${c.peakGw} GW · BESS ${c.bessGw} GW</span>
+          </div>
+          <div class="grid grid-cols-3 gap-1.5 text-center text-xs">
+            <div class="rounded-lg bg-solar-light border border-amber-200 p-2">
+              <div class="text-[10px] font-bold text-solar-dark">Solar (PV)</div>
+              <div class="font-extrabold text-solar-dark">${c.pvShare}%</div>
+              <div class="text-[10px] text-amber-800">${c.pvGw} GW</div>
+            </div>
+            <div class="rounded-lg bg-wind-light border border-indigo-200 p-2">
+              <div class="text-[10px] font-bold text-wind-dark">Wind</div>
+              <div class="font-extrabold text-wind-dark">${c.windShare}%</div>
+              <div class="text-[10px] text-indigo-800">${c.windGw} GW</div>
+            </div>
+            <div class="rounded-lg bg-hydro-light border border-sky-200 p-2">
+              <div class="text-[10px] font-bold text-hydro-dark">Wasser</div>
+              <div class="font-extrabold text-hydro-dark">${c.hydroShare}%</div>
+              <div class="text-[10px] text-sky-800">${c.hydroGw} GW</div>
+            </div>
+          </div>
+          <div class="text-[10px] text-slate-500 truncate" title="${escapeHtml(c.sourceName)}">Quelle: ${escapeHtml(c.sourceName)}</div>
+        </div>
+      `).join('');
+
+      drawCompareCanvas(items);
+    }
+
+    function drawCompareCanvas(items) {
+      const canvas = document.getElementById('compare-canvas');
+      if (!canvas) return;
+      const parent = canvas.parentElement;
+      const dpr = window.devicePixelRatio || 1;
+      const w = Math.max(260, Math.floor(parent.clientWidth || 380));
+      const h = Math.max(230, Math.floor(parent.clientHeight || 240));
+      canvas.width = w * dpr;
+      canvas.height = h * dpr;
+      const ctx = canvas.getContext('2d');
+      ctx.scale(dpr, dpr);
+      ctx.clearRect(0, 0, w, h);
+
+      if (!items.length) return;
+
+      const padL = 36, padR = 12, padT = 18, padB = 34;
+      const plotW = w - padL - padR;
+      const plotH = h - padT - padB;
+
+      // Gitterlinien
+      ctx.strokeStyle = '#e2e8f0';
+      ctx.lineWidth = 1;
+      ctx.fillStyle = '#64748b';
+      ctx.font = '10px Inter, sans-serif';
+      ctx.textAlign = 'right';
+      for (let v = 0; v <= 100; v += 25) {
+        const y = padT + plotH - (v / 100) * plotH;
+        ctx.beginPath();
+        ctx.moveTo(padL, y);
+        ctx.lineTo(w - padR, y);
+        ctx.stroke();
+        ctx.fillText(v + '%', padL - 6, y + 3);
+      }
+
+      const groupW = plotW / items.length;
+      const metrics = [
+        { key: 'reShare', color: COLORS.re },
+        { key: 'pvShare', color: COLORS.pv },
+        { key: 'windShare', color: COLORS.wind },
+        { key: 'hydroShare', color: COLORS.hydro },
+        { key: 'evShare', color: '#0f172a' }
+      ];
+      const innerW = Math.min(groupW - 14, 72);
+      const barW = Math.max(5, Math.floor((innerW - (metrics.length - 1) * 2) / metrics.length));
+
+      items.forEach((c, idx) => {
+        const totalBarsW = metrics.length * barW + (metrics.length - 1) * 2;
+        const startX = padL + idx * groupW + (groupW - totalBarsW) / 2;
+
+        metrics.forEach((m, mi) => {
+          const val = Math.min(100, Math.max(0, Number(c[m.key] || 0)));
+          const bh = (val / 100) * plotH;
+          const x = startX + mi * (barW + 2);
+          const y = padT + plotH - bh;
+          ctx.fillStyle = m.color;
+          ctx.beginPath();
+          ctx.roundRect ? ctx.roundRect(x, y, barW, bh, [3, 3, 0, 0]) : ctx.rect(x, y, barW, bh);
+          ctx.fill();
+        });
+
+        ctx.fillStyle = '#0f172a';
+        ctx.font = 'bold 11px Inter, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(c.name.slice(0, 12), padL + idx * groupW + groupW / 2, h - 12);
+      });
+    }
+
+    function renderMatrix(list) {
+      const svg = document.getElementById('matrix-svg');
+      const tooltip = document.getElementById('matrix-tooltip');
+      const cfg = PILLARS[state.pillar];
+      const W = 960, H = 370;
+      const pad = { l: 58, r: 24, t: 24, b: 46 };
+      const pw = W - pad.l - pad.r;
+      const ph = H - pad.t - pad.b;
+
+      const maxX = Math.max(state.metric === 'gw' ? 120 : 100, ...list.map((c) => getPillarVal(c)));
+      const maxY = Math.max(100, ...list.map((c) => c.evShare || 0));
+
+      const out = [];
+      for (let i = 0; i <= 4; i++) {
+        const gx = pad.l + (i / 4) * pw;
+        const gy = pad.t + (i / 4) * ph;
+        out.push(`<line x1="${gx}" y1="${pad.t}" x2="${gx}" y2="${pad.t + ph}" stroke="#e2e8f0" />`);
+        out.push(`<line x1="${pad.l}" y1="${gy}" x2="${pad.l + pw}" y2="${gy}" stroke="#e2e8f0" />`);
+        const unit = state.metric === 'gw' ? ' GW' : '%';
+        out.push(`<text x="${gx}" y="${pad.t + ph + 18}" fill="#64748b" font-size="11" font-weight="600" text-anchor="middle">${Math.round((i / 4) * maxX)}${unit}</text>`);
+        out.push(`<text x="${pad.l - 10}" y="${gy + 4}" fill="#64748b" font-size="11" font-weight="600" text-anchor="end">${Math.round(((4 - i) / 4) * maxY)}%</text>`);
+      }
+
+      out.push(`<text x="${pad.l + pw / 2}" y="${H - 8}" fill="#334155" font-size="12" font-weight="700" text-anchor="middle">${cfg.label} (${state.metric === 'gw' ? 'GW' : '%'})</text>`);
+      out.push(`<text x="16" y="${pad.t + ph / 2}" fill="#334155" font-size="12" font-weight="700" text-anchor="middle" transform="rotate(-90 16 ${pad.t + ph / 2})">E-Auto-Neuzulassungen (%)</text>`);
+
+      list.forEach((c) => {
+        const xv = getPillarVal(c);
+        const cx = pad.l + (xv / maxX) * pw;
+        const cy = pad.t + ph - ((c.evShare || 0) / maxY) * ph;
+        const isCompared = state.compareIds.includes(c.id);
+        const r = isCompared ? 10 : 7;
+
+        let color = COLORS.wind;
+        if (state.pillar === 're') {
+          if (c.reShare >= 70) color = COLORS.re;
+          else if (c.reShare >= 40) color = COLORS.pv;
+          else color = COLORS.wind;
+        } else {
+          color = cfg.color;
+        }
+        if (c.hydroShare >= 50 && state.pillar === 're') color = COLORS.hydro;
+
+        out.push(`
+          <g class="matrix-dot cursor-pointer" data-id="${c.id}">
+            <circle cx="${cx}" cy="${cy}" r="${r}" fill="${color}" fill-opacity="${isCompared ? '0.92' : '0.78'}" stroke="${isCompared ? '#0f172a' : '#ffffff'}" stroke-width="${isCompared ? '2.5' : '1.5'}" />
+            <text x="${cx}" y="${cy - r - 4}" fill="#0f172a" font-size="10" font-weight="${isCompared ? '800' : '600'}" text-anchor="middle" pointer-events="none">${escapeHtml(c.name)}</text>
+          </g>
+        `);
+      });
+
+      svg.innerHTML = out.join('');
+
+      svg.querySelectorAll('.matrix-dot').forEach((dot) => {
+        const id = dot.dataset.id;
+        dot.addEventListener('click', () => openDrawer(id));
+        dot.addEventListener('mousemove', (e) => {
+          const c = state.countries.find((x) => x.id === id);
+          if (!c) return;
+          tooltip.classList.remove('hidden');
+          tooltip.style.left = `${e.clientX + 14}px`;
+          tooltip.style.top = `${e.clientY + 14}px`;
+          tooltip.innerHTML = `
+            <div class="font-extrabold text-slate-900 mb-0.5">${escapeHtml(c.name)} (${escapeHtml(c.region)})</div>
+            <div class="font-bold text-ee-dark">EE gesamt: ${c.reShare}%</div>
+            <div class="text-solar-dark font-semibold">Solar: ${c.pvShare}% (${c.pvGw} GW)</div>
+            <div class="text-wind-dark font-semibold">Wind: ${c.windShare}% (${c.windGw} GW)</div>
+            <div class="text-hydro-dark font-semibold">Wasser: ${c.hydroShare}% (${c.hydroGw} GW)</div>
+            <div class="text-slate-700 mt-0.5">EV Neuzul.: ${c.evShare}% · Quelle: ${escapeHtml(c.sourceName)}</div>
+          `;
+        });
+        dot.addEventListener('mouseleave', () => tooltip.classList.add('hidden'));
+      });
+    }
+
+    function renderGrid(list) {
+      const grid = document.getElementById('country-grid');
+      const cfg = PILLARS[state.pillar];
+      document.getElementById('grid-count-label').textContent = `${list.length} von ${state.countries.length} Ländern`;
+
+      if (!list.length) {
+        grid.innerHTML = `<div class="col-span-full bg-white rounded-2xl border border-slate-200 p-8 text-center text-slate-500 text-sm">Keine Länder für diese Filterauswahl gefunden.</div>`;
+        return;
+      }
+
+      grid.innerHTML = list.map((c) => {
+        const val = getPillarVal(c);
+        const isCmp = state.compareIds.includes(c.id);
+        const sumParts = Math.max(c.reShare, c.hydroShare + c.windShare + c.pvShare, 1);
+        const otherShare = Math.max(0, Number((c.reShare - (c.hydroShare + c.windShare + c.pvShare)).toFixed(1)));
+
+        const wHydro = (c.hydroShare / sumParts) * 100;
+        const wWind = (c.windShare / sumParts) * 100;
+        const wPv = (c.pvShare / sumParts) * 100;
+        const wOther = (otherShare / sumParts) * 100;
+
+        return `
+          <article class="bg-white rounded-2xl border ${isCmp ? 'border-ee ring-1 ring-ee/30' : 'border-slate-200'} shadow-sm hover:shadow-md transition p-4 flex flex-col justify-between gap-3 cursor-pointer open-card" data-id="${c.id}">
+            <div>
+              <div class="flex items-start justify-between gap-2">
+                <div>
+                  <h3 class="text-base font-extrabold text-slate-900">${escapeHtml(c.name)}</h3>
+                  <p class="text-[11px] font-medium text-slate-500">${escapeHtml(c.region)}</p>
+                </div>
+                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${isCmp ? 'bg-ee-light text-ee-dark' : 'bg-slate-100 text-slate-600'}">
+                  ${isCmp ? 'Im Vergleich' : 'Bearbeiten →'}
+                </span>
+              </div>
+
+              <div class="mt-3 flex items-baseline justify-between">
+                <div class="text-2xl font-extrabold" style="color:${cfg.dark}">
+                  ${val}${state.metric === 'gw' ? ' GW' : '%'}
+                  <span class="text-xs font-semibold text-slate-500 ml-1">
+                    (${state.metric === 'gw' ? `${c[cfg.shareKey]}%` : `${c[cfg.gwKey]} GW`})
+                  </span>
+                </div>
+                <span class="text-xs font-bold text-slate-700">EV ${c.evShare}%</span>
+              </div>
+
+              <!-- Stacked Balken: Wasser (Blau), Wind (Indigo), Solar (Amber), Sonstige (Grau) -->
+              <div class="mt-2.5 h-2.5 w-full rounded-full bg-slate-100 overflow-hidden flex">
+                <div style="width:${wHydro}%; background:${COLORS.hydro}" title="Wasser ${c.hydroShare}%"></div>
+                <div style="width:${wWind}%; background:${COLORS.wind}" title="Wind ${c.windShare}%"></div>
+                <div style="width:${wPv}%; background:${COLORS.pv}" title="Solar ${c.pvShare}%"></div>
+                <div style="width:${wOther}%; background:${COLORS.other}" title="Sonstige ${otherShare}%"></div>
+              </div>
+
+              <div class="mt-2 grid grid-cols-3 gap-1 text-[10px] font-bold">
+                <span class="text-hydro-dark">Wasser ${c.hydroShare}%</span>
+                <span class="text-wind-dark text-center">Wind ${c.windShare}%</span>
+                <span class="text-solar-dark text-right">Solar ${c.pvShare}%</span>
+              </div>
+            </div>
+
+            <div class="pt-2 border-t border-slate-100 text-[11px] text-slate-500 truncate">
+              Quelle: ${escapeHtml(c.sourceName)}
+            </div>
+          </article>
+        `;
+      }).join('');
+
+      grid.querySelectorAll('.open-card').forEach((card) => {
+        card.addEventListener('click', () => openDrawer(card.dataset.id));
+      });
+    }
+
+    function renderAll() {
+      populateRegionFilter();
+      renderPillarTabs();
+      renderCompareSection();
+      const list = getFilteredList();
+      renderMatrix(list);
+      renderGrid(list);
+    }
+
+    // =========================================================================
+    // 4. Detail-Drawer (immer sichtbares Bearbeiten-Formular)
+    // =========================================================================
+    function openDrawer(id) {
+      const c = state.countries.find((x) => x.id === id);
+      if (!c) return;
+      state.selectedId = id;
+
+      document.getElementById('drawer-meta').textContent = `${c.region} · Direkt bearbeiten`;
+      document.getElementById('drawer-title').textContent = c.name;
+
+      // Stacked EE Breakdown im Drawer
+      const otherShare = Math.max(0, Number((c.reShare - (c.hydroShare + c.windShare + c.pvShare)).toFixed(1)));
+      const total = Math.max(c.reShare, c.hydroShare + c.windShare + c.pvShare + otherShare, 1);
+      document.getElementById('drawer-re-total').textContent = `EE gesamt: ${c.reShare}%`;
+      document.getElementById('drawer-stacked-bar').innerHTML = `
+        <div style="width:${(c.hydroShare / total) * 100}%; background:${COLORS.hydro}" title="Wasser ${c.hydroShare}%"></div>
+        <div style="width:${(c.windShare / total) * 100}%; background:${COLORS.wind}" title="Wind ${c.windShare}%"></div>
+        <div style="width:${(c.pvShare / total) * 100}%; background:${COLORS.pv}" title="Solar ${c.pvShare}%"></div>
+        <div style="width:${(otherShare / total) * 100}%; background:${COLORS.other}" title="Sonstige ${otherShare}%"></div>
+      `;
+      document.getElementById('drawer-stacked-legend').innerHTML = `
+        <span class="text-hydro-dark">● Wasser ${c.hydroShare}%</span>
+        <span class="text-wind-dark">● Wind ${c.windShare}%</span>
+        <span class="text-solar-dark">● Solar ${c.pvShare}%</span>
+        <span class="text-slate-500">● Sonst. ${otherShare}%</span>
+      `;
+
+      // Formularfelder füllen
+      document.getElementById('e-id').value = c.id;
+      document.getElementById('e-reShare').value = c.reShare;
+      document.getElementById('e-pvShare').value = c.pvShare;
+      document.getElementById('e-pvGw').value = c.pvGw;
+      document.getElementById('e-windShare').value = c.windShare;
+      document.getElementById('e-windGw').value = c.windGw;
+      document.getElementById('e-hydroShare').value = c.hydroShare;
+      document.getElementById('e-hydroGw').value = c.hydroGw;
+      document.getElementById('e-evShare').value = c.evShare;
+      document.getElementById('e-bessGw').value = c.bessGw;
+      document.getElementById('e-bessGwh').value = c.bessGwh;
+      document.getElementById('e-peakGw').value = c.peakGw;
+      document.getElementById('e-sourceName').value = c.sourceName;
+      document.getElementById('e-updateCadence').value = c.updateCadence;
+      document.getElementById('e-hydroNote').value = c.hydroNote;
+      document.getElementById('e-statusNote').value = c.statusNote;
+
+      const cmpBtn = document.getElementById('btn-drawer-compare-toggle');
+      const isCmp = state.compareIds.includes(c.id);
+      cmpBtn.textContent = isCmp ? 'Aus Vergleich entfernen' : '+ In Vergleich aufnehmen';
+
+      document.getElementById('drawer-backdrop').classList.remove('hidden');
+      document.getElementById('detail-drawer').classList.replace('drawer-closed', 'drawer-open');
+    }
+
+    function closeDrawer() {
+      document.getElementById('detail-drawer').classList.replace('drawer-open', 'drawer-closed');
+      document.getElementById('drawer-backdrop').classList.add('hidden');
+    }
+
+    // =========================================================================
+    // 5. CSV / JSON Import & Export
+    // =========================================================================
+    function exportJson() {
+      const blob = new Blob([JSON.stringify(state.countries, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'energiewende-tracker-v3.1.json';
+      a.click();
+      URL.revokeObjectURL(url);
+      showBanner('JSON-Datei wurde exportiert.');
+    }
+
+    function exportCsv() {
+      const headers = ['id', 'name', 'region', 'reShare', 'pvShare', 'pvGw', 'windShare', 'windGw', 'hydroShare', 'hydroGw', 'evShare', 'bessGw', 'bessGwh', 'peakGw', 'sourceName', 'updateCadence'];
+      const rows = [headers.join(';')].concat(
+        state.countries.map((c) => headers.map((h) => `"${String(c[h] ?? '').replace(/"/g, '""')}"`).join(';'))
+      );
+      const blob = new Blob([rows.join('\n')], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'energiewende-tracker-v3.1.csv';
+      a.click();
+      URL.revokeObjectURL(url);
+      showBanner('CSV-Datei wurde exportiert.');
+    }
+
+    function parseCsv(text) {
+      const sep = text.includes(';') ? ';' : ',';
+      const lines = text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+      if (lines.length < 2) return [];
+      const headers = lines[0].split(sep).map((h) => h.replace(/^"|"$/g, '').trim());
+      return lines.slice(1).map((line) => {
+        const vals = line.split(sep).map((v) => v.replace(/^"|"$/g, '').trim());
+        const obj = {};
+        headers.forEach((h, i) => { obj[h] = vals[i] ?? ''; });
+        return normalizeCountry(obj);
+      });
+    }
+
+    // =========================================================================
+    // 6. Event-Bindings
+    // =========================================================================
+    function bindEvents() {
+      document.querySelectorAll('.pillar-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.pillar = btn.dataset.pillar;
+          renderAll();
+        });
+      });
+
+      document.getElementById('metric-share').addEventListener('click', () => { state.metric = 'share'; renderAll(); });
+      document.getElementById('metric-gw').addEventListener('click', () => { state.metric = 'gw'; renderAll(); });
+
+      document.getElementById('btn-toggle-loupe').addEventListener('click', () => {
+        state.showLoupe = !state.showLoupe;
+        renderCompareSection();
+      });
+
+      document.getElementById('btn-add-compare').addEventListener('click', () => {
+        if (state.compareIds.length >= 6) {
+          showBanner('Maximal 6 Länder gleichzeitig im Schnell-Vergleich.', 'error');
+          return;
+        }
+        const next = state.countries.find((c) => !state.compareIds.includes(c.id));
+        if (!next) {
+          showBanner('Alle verfügbaren Länder sind bereits im Vergleich.', 'error');
+          return;
+        }
+        state.compareIds.push(next.id);
+        saveState();
+        renderAll();
+      });
+
+      document.getElementById('search-input').addEventListener('input', (e) => {
+        state.filters.search = e.target.value;
+        renderAll();
+      });
+      document.getElementById('filter-region').addEventListener('change', (e) => {
+        state.filters.region = e.target.value;
+        renderAll();
+      });
+      document.getElementById('sort-by').addEventListener('change', (e) => {
+        state.filters.sortBy = e.target.value;
+        renderAll();
+      });
+
+      document.getElementById('btn-close-drawer').addEventListener('click', closeDrawer);
+      document.getElementById('drawer-backdrop').addEventListener('click', closeDrawer);
+
+      // Speichern im immer sichtbaren Bearbeiten-Formular
+      document.getElementById('drawer-edit-form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const id = document.getElementById('e-id').value;
+        const idx = state.countries.findIndex((c) => c.id === id);
+        if (idx === -1) return;
+
+        const existing = state.countries[idx];
+        const pvGw = Number(document.getElementById('e-pvGw').value) || 0;
+        const windGw = Number(document.getElementById('e-windGw').value) || 0;
+        const hydroGw = Number(document.getElementById('e-hydroGw').value) || 0;
+
+        const updated = normalizeCountry({
+          ...existing,
+          reShare: Number(document.getElementById('e-reShare').value) || 0,
+          pvShare: Number(document.getElementById('e-pvShare').value) || 0,
+          pvGw,
+          windShare: Number(document.getElementById('e-windShare').value) || 0,
+          windGw,
+          hydroShare: Number(document.getElementById('e-hydroShare').value) || 0,
+          hydroGw,
+          reGw: Number((pvGw + windGw + hydroGw).toFixed(2)),
+          evShare: Number(document.getElementById('e-evShare').value) || 0,
+          bessGw: Number(document.getElementById('e-bessGw').value) || 0,
+          bessGwh: Number(document.getElementById('e-bessGwh').value) || 0,
+          peakGw: Number(document.getElementById('e-peakGw').value) || 0,
+          sourceName: document.getElementById('e-sourceName').value.trim(),
+          updateCadence: document.getElementById('e-updateCadence').value.trim(),
+          hydroNote: document.getElementById('e-hydroNote').value.trim(),
+          statusNote: document.getElementById('e-statusNote').value.trim()
+        });
+
+        state.countries[idx] = updated;
+        saveState();
+        renderAll();
+        openDrawer(id);
+        showBanner(`Gespeichert! ${updated.name} wurde überall live aktualisiert.`);
+      });
+
+      document.getElementById('btn-drawer-compare-toggle').addEventListener('click', () => {
+        const id = state.selectedId;
+        if (!id) return;
+        if (state.compareIds.includes(id)) {
+          if (state.compareIds.length <= 1) {
+            showBanner('Mindestens ein Land sollte im Vergleich bleiben.', 'error');
+            return;
+          }
+          state.compareIds = state.compareIds.filter((x) => x !== id);
+        } else {
+          state.compareIds.push(id);
+        }
+        saveState();
+        renderAll();
+        openDrawer(id);
+      });
+
+      document.getElementById('btn-export-json').addEventListener('click', exportJson);
+      document.getElementById('btn-export-csv').addEventListener('click', exportCsv);
+
+      document.getElementById('input-import-json').addEventListener('change', async (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        try {
+          const parsed = JSON.parse(await file.text());
+          if (!Array.isArray(parsed)) throw new Error('JSON muss ein Array sein.');
+          state.countries = parsed.map(normalizeCountry);
+          saveState();
+          renderAll();
+          showBanner(`JSON importiert (${state.countries.length} Länder).`);
+        } catch (err) {
+          showBanner(`JSON-Import fehlgeschlagen: ${err.message}`, 'error');
+        } finally {
+          e.target.value = '';
+        }
+      });
+
+      document.getElementById('input-import-csv').addEventListener('change', async (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        try {
+          const incoming = parseCsv(await file.text());
+          if (!incoming.length) throw new Error('Keine gültigen CSV-Zeilen gefunden.');
+          const map = new Map(state.countries.map((c) => [c.id, c]));
+          incoming.forEach((c) => map.set(c.id, c));
+          state.countries = [...map.values()];
+          saveState();
+          renderAll();
+          showBanner(`CSV importiert (${incoming.length} Länder aktualisiert).`);
+        } catch (err) {
+          showBanner(`CSV-Import fehlgeschlagen: ${err.message}`, 'error');
+        } finally {
+          e.target.value = '';
+        }
+      });
+
+      document.getElementById('btn-reset-defaults').addEventListener('click', () => {
+        localStorage.removeItem(STORAGE_KEY);
+        localStorage.removeItem(COMPARE_KEY);
+        state.countries = DEFAULT_COUNTRIES.map(normalizeCountry);
+        state.compareIds = ['norwegen', 'deutschland', 'daenemark'];
+        saveState();
+        closeDrawer();
+        renderAll();
+        showBanner('Auf Standardwerte zurückgesetzt (Norwegen, Deutschland, Dänemark + alle Audit-Länder).');
+      });
+
+      window.addEventListener('resize', () => {
+        const items = state.compareIds.map((id) => state.countries.find((c) => c.id === id)).filter(Boolean);
+        drawCompareCanvas(items);
+      });
+    }
+
+    // Start
+    loadState();
+    bindEvents();
+    renderAll();
+  </script>
+</body>
+</html>
